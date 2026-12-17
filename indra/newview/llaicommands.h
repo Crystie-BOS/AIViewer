@@ -142,6 +142,11 @@ private:
         // Easing only while coming back from a look; while she walks the camera moves with her every frame
         // (Crystie, 2026-12-17: "the camera and lana would normally move at the same time").
         bool       easing    { false };
+        // Which way the camera faces is turned toward her heading at a limited rate (she reverses at a wall and
+        // the camera must not spin with her); where it sits moves with her every frame.
+        bool       hasYaw    { false };
+        F32        yaw       { 0.f };
+        F64        lastTick  { 0.0 };
     } mFollowCam;
 
     // Navigation state machine

@@ -860,6 +860,7 @@ void LLAICommands::cmdCameraFollow(const LLSD& p)
     mFollowCam.lookUntil = 0.0;
     mFollowCam.hasLast = false;
     mFollowCam.easing = false;
+    mFollowCam.hasYaw = false;
     if (on)
     {
         mFollowCam.distance = llmax(0.5f, llmin(6.f, p.has("distance_m") ? (F32)p["distance_m"].asReal() : 2.5f));
@@ -887,6 +888,7 @@ void LLAICommands::tickFollowCamera()
         mFollowCam.lastCam = gAgentCamera.getCameraPositionGlobal();
         mFollowCam.hasLast = true;
         mFollowCam.easing = true;
+        mFollowCam.hasYaw = false;
     }
     if (!mFollowCam.active || !gAgent.getRegion())
     {
@@ -897,6 +899,27 @@ void LLAICommands::tickFollowCamera()
     if (at.normVec() < 0.01f)
     {
         return;
+    }
+    {
+        const F64 nowS = LLTimer::getElapsedSeconds();
+        const F32 dt = mFollowCam.hasYaw ? (F32)llmin(0.25, llmax(0.0, nowS - mFollowCam.lastTick)) : 0.f;
+        mFollowCam.lastTick = nowS;
+        const F32 target = atan2f(at.mV[VY], at.mV[VX]);
+        if (!mFollowCam.hasYaw)
+        {
+            mFollowCam.yaw = target;
+            mFollowCam.hasYaw = true;
+        }
+        else
+        {
+            F32 diff = target - mFollowCam.yaw;
+            while (diff > F_PI) diff -= F_TWO_PI;
+            while (diff < -F_PI) diff += F_TWO_PI;
+            const F32 maxStep = 110.f * DEG_TO_RAD * dt;     // degrees a second
+            mFollowCam.yaw += llclamp(diff, -maxStep, maxStep);
+        }
+        at.mV[VX] = cosf(mFollowCam.yaw);
+        at.mV[VY] = sinf(mFollowCam.yaw);
     }
     const F64 pitchRad = (F64)mFollowCam.pitch * DEG_TO_RAD;
     LLVector3d eye = gAgent.getPositionGlobal();
