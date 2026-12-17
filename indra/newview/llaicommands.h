@@ -139,6 +139,9 @@ private:
         // left pinned in the world while she turns and walks on. camera_follow off ends it.
         bool       wanted    { false };
         F64        lookUntil { 0.0 };
+        // Easing only while coming back from a look; while she walks the camera moves with her every frame
+        // (Crystie, 2026-12-17: "the camera and lana would normally move at the same time").
+        bool       easing    { false };
     } mFollowCam;
 
     // Navigation state machine

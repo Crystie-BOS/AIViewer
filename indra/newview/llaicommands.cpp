@@ -859,6 +859,7 @@ void LLAICommands::cmdCameraFollow(const LLSD& p)
     mFollowCam.wanted = on;
     mFollowCam.lookUntil = 0.0;
     mFollowCam.hasLast = false;
+    mFollowCam.easing = false;
     if (on)
     {
         mFollowCam.distance = llmax(0.5f, llmin(6.f, p.has("distance_m") ? (F32)p["distance_m"].asReal() : 2.5f));
@@ -885,6 +886,7 @@ void LLAICommands::tickFollowCamera()
         mFollowCam.lookUntil = 0.0;
         mFollowCam.lastCam = gAgentCamera.getCameraPositionGlobal();
         mFollowCam.hasLast = true;
+        mFollowCam.easing = true;
     }
     if (!mFollowCam.active || !gAgent.getRegion())
     {
@@ -907,12 +909,16 @@ void LLAICommands::tickFollowCamera()
     want = pull_camera_in(eye, want);
     // Ease along as she turns; snap when pulled in, so it never passes through.
     LLVector3d cam = want;
-    if (mFollowCam.hasLast)
+    if (mFollowCam.easing && mFollowCam.hasLast)
     {
-        const LLVector3d eased = mFollowCam.lastCam + (want - mFollowCam.lastCam) * 0.2;
+        const LLVector3d eased = mFollowCam.lastCam + (want - mFollowCam.lastCam) * 0.25;
         if ((eased - eye).magVec() <= (want - eye).magVec() + 0.05)
         {
             cam = eased;
+        }
+        if ((cam - want).magVec() < 0.25)
+        {
+            mFollowCam.easing = false;     // back behind her: from here it moves with her, frame for frame
         }
     }
     mFollowCam.lastCam = cam;
