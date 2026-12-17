@@ -134,6 +134,11 @@ private:
         F32        focusDist { 6.f };
         bool       hasLast   { false };
         LLVector3d lastCam;
+        // Auto follow (2026-12-17): once camera_follow is on, a camera_look is only a look. The camera is
+        // swung where she asked for hold_s seconds, then it eases back behind her by itself, so it is never
+        // left pinned in the world while she turns and walks on. camera_follow off ends it.
+        bool       wanted    { false };
+        F64        lookUntil { 0.0 };
     } mFollowCam;
 
     // Navigation state machine

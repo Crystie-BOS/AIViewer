@@ -767,6 +767,12 @@ void LLAICommands::cmdCameraLook(const LLSD& p)
     if (!p.has("heading")) { sendError("camera_look", "missing_heading"); return; }
     if (!gAgent.getRegion()) { sendError("camera_look", "no_region"); return; }
     mFollowCam.active = false;
+    if (mFollowCam.wanted)
+    {
+        // hold_s: how long the look stays before the camera comes back behind her (0.5-30 s).
+        const F64 holdS = llclamp(p.has("hold_s") ? p["hold_s"].asReal() : 4.0, 0.5, 30.0);
+        mFollowCam.lookUntil = LLTimer::getElapsedSeconds() + holdS;
+    }
 
     F32 headingDeg = (F32)p["heading"].asReal();
     while (headingDeg < 0.f) headingDeg += 360.f;
@@ -850,6 +856,8 @@ void LLAICommands::cmdCameraFollow(const LLSD& p)
     if (!gAgent.getRegion()) { sendError("camera_follow", "no_region"); return; }
     const bool on = p.has("on") ? p["on"].asBoolean() : true;
     mFollowCam.active = on;
+    mFollowCam.wanted = on;
+    mFollowCam.lookUntil = 0.0;
     mFollowCam.hasLast = false;
     if (on)
     {
@@ -869,6 +877,15 @@ void LLAICommands::cmdCameraFollow(const LLSD& p)
 
 void LLAICommands::tickFollowCamera()
 {
+    if (mFollowCam.wanted && !mFollowCam.active && mFollowCam.lookUntil > 0.0 &&
+        LLTimer::getElapsedSeconds() >= mFollowCam.lookUntil && gAgent.getRegion())
+    {
+        // The look is over: come back behind her from where the camera is now, easing, not snapping.
+        mFollowCam.active = true;
+        mFollowCam.lookUntil = 0.0;
+        mFollowCam.lastCam = gAgentCamera.getCameraPositionGlobal();
+        mFollowCam.hasLast = true;
+    }
     if (!mFollowCam.active || !gAgent.getRegion())
     {
         return;
@@ -908,6 +925,7 @@ void LLAICommands::cmdCameraPlace(const LLSD& p)
 {
     if (!gAgent.getRegion()) { sendError("camera_place", "no_region"); return; }
     mFollowCam.active = false;
+    mFollowCam.wanted = false;
     LLVector3d camLocal, focusLocal;
     if (!p.has("camera_position") || !llsd_to_vector3d(p["camera_position"], camLocal) ||
         !p.has("focus_position") || !llsd_to_vector3d(p["focus_position"], focusLocal))
