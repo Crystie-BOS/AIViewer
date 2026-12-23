@@ -170,6 +170,10 @@ private:
         S32                     idx { 0 };
         F32                     stopDist { 1.f }, look { 2.5f }, guard { 1.f }, drop { 1.5f };
         std::set<LLUUID>        avoid;        // objects that are water to her
+        // push > 0: something drawn ahead stops her only if she also makes no headway for this many seconds
+        F32                     push { 0.f };
+        F64                     solidSince { 0.0 };
+        LLVector3               solidPos;
         F64                     lastCheck { 0.0 }, lastReport { 0.0 }, lastMoveTime { 0.0 };
         LLVector3d              lastPos;
     } mFollow;

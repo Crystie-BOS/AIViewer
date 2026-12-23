@@ -2511,7 +2511,7 @@ void LLAICommands::cmdLookAhead(const LLSD& p)
 // water (below the region's water, or one of `avoid`, the water objects).
 // A new follow_path replaces the one she is on without stopping her.
 //   {"cmd":"follow_path","points":[[x,y],...],"id":"r7","stop_dist":1,"look":2.5,
-//    "guard":1,"drop":1.5,"avoid":["<uuid>",...]}
+//    "guard":1,"drop":1.5,"avoid":["<uuid>",...],"push":0.8}
 // Events: follow_progress {id,index,pos} each second; follow_done {id,pos};
 // follow_stopped {id,reason: blocked|drop|water|stuck|region_changed,
 // what (object id), dist, pos}.
@@ -2537,6 +2537,8 @@ void LLAICommands::cmdFollowPath(const LLSD& p)
     mFollow.idx = 0;
     mFollow.stopDist = llclamp(p.has("stop_dist") ? (F32)p["stop_dist"].asReal() : 1.f, 0.3f, 5.f);
     mFollow.look = llclamp(p.has("look") ? (F32)p["look"].asReal() : 2.5f, 1.f, 8.f);
+    mFollow.push = llclamp(p.has("push") ? (F32)p["push"].asReal() : 0.f, 0.f, 2.f);
+    mFollow.solidSince = 0.0;
     mFollow.guard = llclamp(p.has("guard") ? (F32)p["guard"].asReal() : 1.f, 0.4f, 4.f);
     mFollow.drop = llclamp(p.has("drop") ? (F32)p["drop"].asReal() : 1.5f, 0.5f, 10.f);
     mFollow.avoid.clear();
@@ -2661,6 +2663,10 @@ void LLAICommands::tickFollow()
         {
             const F32 ux = fdx / flen, uy = fdy / flen;
             static const F32 UP[2] = { 0.35f, 0.95f };
+            // The rays see what is drawn, not what is solid (2026-12-22: of 22 "blocked" spots a push got her through
+            // 15, only 2 were solid). With push set, she walks on into it and the server says: no headway, blocked.
+            static const F32 HEADWAY_M = 0.4f;
+            bool sighted = false;
             for (F32 up : UP)
             {
                 start.set(o.mV[VX] + ux * 0.3f, o.mV[VY] + uy * 0.3f, feet + up);
@@ -2670,6 +2676,27 @@ void LLAICommands::tickFollow()
                     // A slope she walks up is not a wall: only steep faces stop her.
                     if (normal.getF32ptr()[2] < 0.6f)
                     {
+                        if (mFollow.push > 0.f)
+                        {
+                            sighted = true;
+                            if (mFollow.solidSince <= 0.0)
+                            {
+                                mFollow.solidSince = now;
+                                mFollow.solidPos = o;
+                                break;
+                            }
+                            if (now - mFollow.solidSince < mFollow.push)
+                            {
+                                break;
+                            }
+                            const F32 made = (o.mV[VX] - mFollow.solidPos.mV[VX]) * ux + (o.mV[VY] - mFollow.solidPos.mV[VY]) * uy;
+                            if (made >= HEADWAY_M)
+                            {
+                                mFollow.solidSince = now;
+                                mFollow.solidPos = o;
+                                break;
+                            }
+                        }
                         const F32 hx = hit.getF32ptr()[0] - o.mV[VX], hy = hit.getF32ptr()[1] - o.mV[VY];
                         LLSD ev;
                         ev["event"] = "follow_stopped";
@@ -2691,6 +2718,10 @@ void LLAICommands::tickFollow()
                         return;
                     }
                 }
+            }
+            if (!sighted)
+            {
+                mFollow.solidSince = 0.0;
             }
             // The ground a metre and two metres on.
             for (F32 m = 1.f; m <= 2.f; m += 1.f)
@@ -2718,6 +2749,10 @@ void LLAICommands::tickFollow()
                     return;
                 }
             }
+        }
+        if (!facing)
+        {
+            mFollow.solidSince = 0.0;
         }
         LLVector3d cur = gAgent.getPositionGlobal();
         if ((cur - mFollow.lastPos).length() >= 0.3)
